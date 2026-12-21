@@ -5,12 +5,12 @@ THEOS_PACKAGE_SCHEME = rootless
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = LiteSplitCB
+TWEAK_NAME = SuperFadilpro
 
-LiteSplitCB_FILES = Tweak.x LSSplitController.m LSSpeedBubbleController.m LSVoiceCommandManager.m
-LiteSplitCB_CFLAGS = -fobjc-arc -Os -Wall -Wno-deprecated-declarations -Wno-unused-variable
-LiteSplitCB_FRAMEWORKS = UIKit CoreGraphics QuartzCore Foundation CoreLocation Speech AVFoundation AudioToolbox
-LiteSplitCB_PRIVATE_FRAMEWORKS = FrontBoard FrontBoardServices SpringBoard
+SuperFadilpro_FILES = Tweak.x LSSplitController.m LSSpeedBubbleController.m LSVoiceCommandManager.m
+SuperFadilpro_CFLAGS = -fobjc-arc -Os -Wall -Wno-deprecated-declarations -Wno-unused-variable
+SuperFadilpro_FRAMEWORKS = UIKit CoreGraphics QuartzCore Foundation CoreLocation Speech AVFoundation AudioToolbox
+SuperFadilpro_PRIVATE_FRAMEWORKS = FrontBoard FrontBoardServices SpringBoard
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
