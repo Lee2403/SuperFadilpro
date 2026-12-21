@@ -51,15 +51,22 @@
         return;
     }
 
-    SFSpeechAuthorizationStatus status = [SFSpeechRecognizer authorizationStatus];
-    if (status == SFSpeechAuthorizationStatusAuthorized) {
+        SFSpeechRecognizerAuthorizationStatus status = [SFSpeechRecognizer authorizationStatus];
+    if (status == SFSpeechRecognizerAuthorizationStatusAuthorized) {
         [self beginRecordingSession];
         return;
     }
 
-    [SFSpeechRecognizer requestAuthorization:^(SFSpeechAuthorizationStatus newStatus) {
+    [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus newStatus) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (newStatus == SFSpeechAuthorizationStatusAuthorized) {
+            if (newStatus == SFSpeechRecognizerAuthorizationStatusAuthorized) {
+                [self beginRecordingSession];
+            } else {
+                [self emitStatus:@"Chưa cấp quyền nhận diện giọng nói" listening:NO];
+            }
+        });
+    }];
+
                 [self beginRecordingSession];
             } else {
                 [self emitStatus:@"Chưa cấp quyền nhận diện giọng nói" listening:NO];
