@@ -51,7 +51,7 @@
         return;
     }
 
-        SFSpeechRecognizerAuthorizationStatus status = [SFSpeechRecognizer authorizationStatus];
+    SFSpeechRecognizerAuthorizationStatus status = [SFSpeechRecognizer authorizationStatus];
     if (status == SFSpeechRecognizerAuthorizationStatusAuthorized) {
         [self beginRecordingSession];
         return;
@@ -66,14 +66,8 @@
             }
         });
     }];
-
-                [self beginRecordingSession];
-            } else {
-                [self emitStatus:@"Chưa cấp quyền nhận diện giọng nói" listening:NO];
-            }
-        });
-    }];
 }
+
 
 - (void)beginRecordingSession {
     [self stopListening];
