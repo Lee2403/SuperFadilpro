@@ -7,25 +7,23 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies (ldid, dpkg, xz)
-        run: |
-          brew install ldid dpkg xz
-
       - name: Setup Theos
-        run: |
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+        uses: beerpiss/theos-action@v1
+        with:
+          theos-dir: ${{ runner.temp }}/theos
 
-      - name: Download iOS 15.6 SDK
+      - name: Ensure iOS 15.6 SDK
         run: |
-          mkdir -p "$HOME/theos/sdks"
-          curl -sSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS15.6.sdk.tar.xz -o /tmp/sdk.tar.xz
-          tar -xf /tmp/sdk.tar.xz -C "$HOME/theos/sdks"
+          mkdir -p "$THEOS/sdks"
+          if [ ! -d "$THEOS/sdks/iPhoneOS15.6.sdk" ]; then
+            curl -sSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS15.6.sdk.tar.xz -o /tmp/sdk.tar.xz
+            tar -xf /tmp/sdk.tar.xz -C "$THEOS/sdks"
+          fi
 
       - name: Build rootless .deb
         run: |
@@ -36,3 +34,4 @@ jobs:
         with:
           name: LiteSplitCB-rootless-deb
           path: packages/*.deb
+
