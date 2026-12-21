@@ -11,8 +11,6 @@ typedef void (^LSVoiceStatusBlock)(NSString *statusMessage, BOOL isListening);
 @property (nonatomic, assign, readonly, getter=isListening) BOOL listening;
 @property (nonatomic, copy, nullable) LSVoiceStatusBlock statusHandler;
 
-/// Push-to-talk toggle: starts Vietnamese (vi-VN) voice recognition for up to 5s.
-/// Stops and releases AVAudioEngine immediately afterwards to save RAM and preserve CarPlay audio.
 - (void)toggleListening;
 - (void)stopListening;
 

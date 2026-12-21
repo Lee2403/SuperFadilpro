@@ -32,10 +32,11 @@
 @property (nonatomic, copy, nullable, readwrite) NSString *secondaryBundleID;
 @property (nonatomic, strong) NSMutableSet<NSString *> *externalBundleIDs;
 
-@property (nonatomic, strong) LSSplitPassthroughWindow *pillWindow;
-@property (nonatomic, strong) UIView *edgeDockView;
-@property (nonatomic, strong) UIButton *edgePillButton;
-@property (nonatomic, strong) UIButton *micButton;
+@property (nonatomic, strong, nullable) LSSplitPassthroughWindow *pillWindow;
+@property (nonatomic, weak, nullable) UIWindowScene *activeScene;
+@property (nonatomic, strong, nullable) UIView *edgeDockView;
+@property (nonatomic, strong, nullable) UIButton *edgePillButton;
+@property (nonatomic, strong, nullable) UIButton *micButton;
 @property (nonatomic, strong, nullable) UILabel *toastLabel;
 
 @property (nonatomic, strong, nullable) LSSplitPassthroughWindow *splitWindow;
@@ -82,9 +83,6 @@
     dispatch_async(dispatch_get_main_queue(), ^{
         if (isExternal) {
             [self.externalBundleIDs addObject:bundleID];
-            if (self.isSplitActive && [self.secondaryBundleID isEqualToString:bundleID]) {
-                [self closeSplitMode];
-            }
         } else {
             [self.externalBundleIDs removeObject:bundleID];
         }
@@ -98,67 +96,90 @@
     return [self.externalBundleIDs containsObject:bundleID];
 }
 
-#pragma mark - Main Screen Window Setup
+#pragma mark - Target Scene Resolution (CarPlay First!)
 
-- (UIWindowScene *)mainBuiltInWindowScene {
-    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-        if ([scene isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *ws = (UIWindowScene *)scene;
-            if (ws.screen == [UIScreen mainScreen]) {
-                return ws;
-            }
-        }
+- (UIWindowScene *)resolveTargetScene {
+    if (LSIsCarPlayProcess()) {
+        // Inside CarPlayApp: ONLY attach to the CarPlay display scene.
+        return LSCarPlayExternalWindowScene() ?: LSPreferredCarPlayOrMainScene();
     }
-    return nil;
+    // Inside SpringBoard: prefer CarPlay display if connected, otherwise phone mainScreen.
+    return LSPreferredCarPlayOrMainScene();
 }
 
-- (void)setupOnMainDisplay {
-    if (self.initialized) {
-        return;
-    }
-    self.initialized = YES;
-
+- (void)setupOnTargetDisplay {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self buildEdgePillWindow];
-        [[LSSpeedBubbleController sharedInstance] setupOnMainDisplay];
+        if (!self.initialized) {
+            self.initialized = YES;
 
-        __weak typeof(self) weakSelf = self;
-        [LSVoiceCommandManager sharedInstance].statusHandler = ^(NSString *statusMessage, BOOL isListening) {
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) {
-                return;
-            }
-            strongSelf.micButton.backgroundColor = isListening
-                ? [UIColor colorWithRed:0.92 green:0.20 blue:0.20 alpha:0.95]
-                : [UIColor colorWithWhite:0.15 alpha:0.86];
-            if (statusMessage.length > 0) {
-                [strongSelf showToastMessage:statusMessage];
-            }
-        };
+            __weak typeof(self) weakSelf = self;
+            [LSVoiceCommandManager sharedInstance].statusHandler = ^(NSString *statusMessage, BOOL isListening) {
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) {
+                    return;
+                }
+                strongSelf.micButton.backgroundColor = isListening
+                    ? [UIColor colorWithRed:0.92 green:0.20 blue:0.20 alpha:0.95]
+                    : [UIColor colorWithWhite:0.15 alpha:0.86];
+                if (statusMessage.length > 0) {
+                    [strongSelf showToastMessage:statusMessage];
+                }
+            };
 
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(handleOrientationChange)
-                                                     name:UIDeviceOrientationDidChangeNotification
-                                                   object:nil];
-
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(handleLowMemoryWarning)
-                                                     name:UIApplicationDidReceiveMemoryWarningNotification
-                                                   object:nil];
+            NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+            [nc addObserver:self selector:@selector(handleOrientationChange) name:UIDeviceOrientationDidChangeNotification object:nil];
+            [nc addObserver:self selector:@selector(handleLowMemoryWarning) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
+            [nc addObserver:self selector:@selector(refreshDisplayBinding) name:UIScreenDidConnectNotification object:nil];
+            [nc addObserver:self selector:@selector(refreshDisplayBinding) name:UIScreenDidDisconnectNotification object:nil];
+            [nc addObserver:self selector:@selector(refreshDisplayBinding) name:UISceneDidActivateNotification object:nil];
+        }
+        [self refreshDisplayBinding];
     });
 }
 
-- (void)buildEdgePillWindow {
+- (void)refreshDisplayBinding {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIWindowScene *target = [self resolveTargetScene];
+        if (!target) {
+            return;
+        }
+        // In CarPlayApp, don't mount on phone screen if CarPlay screen isn't ready yet.
+        if (LSIsCarPlayProcess() && target.screen == [UIScreen mainScreen]) {
+            return;
+        }
+
+        if (self.activeScene != target || !self.pillWindow) {
+            [self teardownPillWindow];
+            self.activeScene = target;
+            [self buildEdgePillWindowOnScene:target];
+            if (self.isSplitActive) {
+                [self closeSplitMode];
+            }
+        } else {
+            self.pillWindow.frame = LSBoundsForWindowScene(target);
+        }
+
+        [[LSSpeedBubbleController sharedInstance] rebindToTargetScene:target];
+        [[LSSpeedBubbleController sharedInstance] setupOnTargetDisplay];
+    });
+}
+
+- (void)teardownPillWindow {
     if (self.pillWindow) {
-        return;
+        self.pillWindow.hidden = YES;
+        self.pillWindow = nil;
+        self.edgeDockView = nil;
+        self.edgePillButton = nil;
+        self.micButton = nil;
+        self.toastLabel = nil;
     }
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    UIWindowScene *mainScene = [self mainBuiltInWindowScene];
-    if (mainScene) {
-        self.pillWindow = [[LSSplitPassthroughWindow alloc] initWithWindowScene:mainScene];
-    } else {
-        self.pillWindow = [[LSSplitPassthroughWindow alloc] initWithFrame:bounds];
-    }
+}
+
+- (void)buildEdgePillWindowOnScene:(UIWindowScene *)scene {
+    CGRect bounds = LSBoundsForWindowScene(scene);
+    BOOL isCar = (scene.screen != [UIScreen mainScreen]);
+
+    self.pillWindow = [[LSSplitPassthroughWindow alloc] initWithWindowScene:scene];
     self.pillWindow.frame = bounds;
     self.pillWindow.backgroundColor = [UIColor clearColor];
     self.pillWindow.windowLevel = UIWindowLevelStatusBar + 50;
@@ -167,33 +188,36 @@
     rootVC.view.backgroundColor = [UIColor clearColor];
     self.pillWindow.rootViewController = rootVC;
 
-    // Compact right-edge dock holding Split button + Push-to-Talk Mic button.
-    UIView *dock = [[UIView alloc] initWithFrame:CGRectMake(bounds.size.width - 28.0, bounds.size.height * 0.40, 28.0, 92.0)];
-    dock.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.68];
-    dock.layer.cornerRadius = 14.0;
+    CGFloat dockW = isCar ? 38.0 : 28.0;
+    CGFloat dockH = isCar ? 108.0 : 92.0;
+    CGFloat dockY = (bounds.size.height - dockH) * 0.5;
+
+    UIView *dock = [[UIView alloc] initWithFrame:CGRectMake(bounds.size.width - dockW, dockY, dockW, dockH)];
+    dock.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.78];
+    dock.layer.cornerRadius = isCar ? 16.0 : 14.0;
     dock.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMinXMaxYCorner;
-    dock.alpha = 0.62;
+    dock.alpha = isCar ? 0.88 : 0.62;
 
     UIButton *splitBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    splitBtn.frame = CGRectMake(2.0, 6.0, 24.0, 38.0);
+    splitBtn.frame = CGRectMake(3.0, 6.0, dockW - 6.0, (dockH - 18.0) * 0.5);
     [splitBtn setTitle:@"⊞" forState:UIControlStateNormal];
     [splitBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    splitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:14.0];
-    splitBtn.accessibilityLabel = @"LiteSplitCB Toggle";
+    splitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:(isCar ? 18.0 : 14.0)];
+    splitBtn.accessibilityLabel = @"SuperFadilpro Split";
     [splitBtn addTarget:self action:@selector(toggleSplitMode) forControlEvents:UIControlEventTouchUpInside];
     [dock addSubview:splitBtn];
 
-    UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(5.0, 46.0, 18.0, 1.0)];
-    sep.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.25];
+    UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(6.0, dockH * 0.5, dockW - 12.0, 1.0)];
+    sep.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.28];
     [dock addSubview:sep];
 
     UIButton *micBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    micBtn.frame = CGRectMake(2.0, 50.0, 24.0, 34.0);
+    micBtn.frame = CGRectMake(3.0, dockH * 0.5 + 4.0, dockW - 6.0, (dockH - 18.0) * 0.5);
     micBtn.layer.cornerRadius = 10.0;
     micBtn.backgroundColor = [UIColor colorWithWhite:0.15 alpha:0.86];
     [micBtn setTitle:@"🎙" forState:UIControlStateNormal];
-    micBtn.titleLabel.font = [UIFont systemFontOfSize:12.0];
-    micBtn.accessibilityLabel = @"LiteSplitCB Voice";
+    micBtn.titleLabel.font = [UIFont systemFontOfSize:(isCar ? 15.0 : 12.0)];
+    micBtn.accessibilityLabel = @"SuperFadilpro Voice";
     [micBtn addTarget:self action:@selector(handleMicTap) forControlEvents:UIControlEventTouchUpInside];
     [dock addSubview:micBtn];
 
@@ -208,7 +232,7 @@
 }
 
 - (void)handleMicTap {
-    self.edgeDockView.alpha = 0.95;
+    self.edgeDockView.alpha = 0.96;
     [[LSVoiceCommandManager sharedInstance] toggleListening];
 }
 
@@ -217,12 +241,12 @@
         return;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
-        CGRect bounds = [UIScreen mainScreen].bounds;
+        CGRect bounds = self.pillWindow.bounds;
         if (!self.toastLabel) {
             UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectZero];
-            lbl.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.90];
+            lbl.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.92];
             lbl.textColor = [UIColor whiteColor];
-            lbl.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
+            lbl.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
             lbl.textAlignment = NSTextAlignmentCenter;
             lbl.layer.cornerRadius = 14.0;
             lbl.layer.masksToBounds = YES;
@@ -230,14 +254,14 @@
             self.toastLabel = lbl;
         }
         self.toastLabel.text = message;
-        CGFloat maxW = bounds.size.width - 64.0;
+        CGFloat maxW = bounds.size.width - 80.0;
         CGSize fit = [self.toastLabel sizeThatFits:CGSizeMake(maxW, 34.0)];
-        CGFloat w = MIN(maxW, fit.width + 26.0);
-        self.toastLabel.frame = CGRectMake((bounds.size.width - w) * 0.5, 42.0, w, 30.0);
+        CGFloat w = MIN(maxW, fit.width + 28.0);
+        self.toastLabel.frame = CGRectMake((bounds.size.width - w) * 0.5, 18.0, w, 32.0);
         self.toastLabel.alpha = 1.0;
 
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideToast) object:nil];
-        [self performSelector:@selector(hideToast) withObject:nil afterDelay:2.2];
+        [self performSelector:@selector(hideToast) withObject:nil afterDelay:2.4];
     });
 }
 
@@ -251,20 +275,20 @@
     if (!self.edgeDockView || !self.pillWindow) {
         return;
     }
-    CGRect bounds = [UIScreen mainScreen].bounds;
+    CGRect bounds = self.pillWindow.bounds;
     CGPoint translation = [pan translationInView:self.pillWindow];
     if (pan.state == UIGestureRecognizerStateBegan) {
-        self.edgeDockView.alpha = 0.92;
+        self.edgeDockView.alpha = 0.96;
     } else if (pan.state == UIGestureRecognizerStateChanged) {
-        CGFloat newY = self.edgeDockView.center.y + translation.y;
-        CGFloat minY = 96.0;
-        CGFloat maxY = bounds.size.height - 96.0;
-        newY = MAX(minY, MIN(maxY, newY));
-        self.edgeDockView.center = CGPointMake(bounds.size.width - 14.0, newY);
+        CGFloat halfH = self.edgeDockView.bounds.size.height * 0.5;
+        CGFloat halfW = self.edgeDockView.bounds.size.width * 0.5;
+        CGFloat newY = MAX(halfH + 16.0, MIN(bounds.size.height - halfH - 16.0, self.edgeDockView.center.y + translation.y));
+        self.edgeDockView.center = CGPointMake(bounds.size.width - halfW, newY);
         [pan setTranslation:CGPointZero inView:self.pillWindow];
     } else if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        BOOL isCar = (self.activeScene && self.activeScene.screen != [UIScreen mainScreen]);
         [UIView animateWithDuration:0.25 animations:^{
-            self.edgeDockView.alpha = 0.62;
+            self.edgeDockView.alpha = isCar ? 0.88 : 0.62;
         }];
     }
 }
@@ -280,13 +304,19 @@
 }
 
 - (void)ensureSplitWindow {
-    if (self.splitWindow) {
+    UIWindowScene *target = self.activeScene ?: [self resolveTargetScene];
+    if (self.splitWindow && self.splitWindow.windowScene == target) {
+        self.splitWindow.frame = LSBoundsForWindowScene(target);
+        self.splitWindow.hidden = NO;
         return;
     }
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    UIWindowScene *mainScene = [self mainBuiltInWindowScene];
-    if (mainScene) {
-        self.splitWindow = [[LSSplitPassthroughWindow alloc] initWithWindowScene:mainScene];
+    if (self.splitWindow) {
+        self.splitWindow.hidden = YES;
+        self.splitWindow = nil;
+    }
+    CGRect bounds = LSBoundsForWindowScene(target);
+    if (target) {
+        self.splitWindow = [[LSSplitPassthroughWindow alloc] initWithWindowScene:target];
     } else {
         self.splitWindow = [[LSSplitPassthroughWindow alloc] initWithFrame:bounds];
     }
@@ -308,9 +338,9 @@
         [self.pickerOverlay removeFromSuperview];
     }
 
-    CGRect bounds = [UIScreen mainScreen].bounds;
+    CGRect bounds = self.splitWindow.bounds;
     UIView *overlay = [[UIView alloc] initWithFrame:bounds];
-    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.45];
+    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.48];
 
     UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissPickerOnly)];
     dismissTap.cancelsTouchesInView = NO;
@@ -318,39 +348,40 @@
     [backdrop addGestureRecognizer:dismissTap];
     [overlay addSubview:backdrop];
 
-    CGFloat cardW = MIN(bounds.size.width - 36.0, 320.0);
-    CGFloat cardH = MIN(bounds.size.height * 0.62, 420.0);
+    CGFloat cardW = MIN(bounds.size.width - 40.0, 360.0);
+    CGFloat cardH = MIN(bounds.size.height - 32.0, 400.0);
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake((bounds.size.width - cardW) * 0.5,
                                                             (bounds.size.height - cardH) * 0.5,
                                                             cardW,
                                                             cardH)];
-    card.backgroundColor = [UIColor colorWithRed:0.11 green:0.11 blue:0.12 alpha:1.0];
+    card.backgroundColor = [UIColor colorWithRed:0.10 green:0.10 blue:0.12 alpha:0.98];
     card.layer.cornerRadius = 16.0;
     card.clipsToBounds = YES;
 
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16.0, 12.0, cardW - 108.0, 28.0)];
-    title.text = @"Chọn app chia đôi";
+    BOOL isCar = (self.activeScene && self.activeScene.screen != [UIScreen mainScreen]);
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16.0, 10.0, cardW - 112.0, 30.0)];
+    title.text = isCar ? @"SuperFadilpro • CarPlay" : @"Chọn app chia đôi";
     title.textColor = [UIColor whiteColor];
     title.font = [UIFont boldSystemFontOfSize:16.0];
     [card addSubview:title];
 
     UIButton *speedToggleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    speedToggleBtn.frame = CGRectMake(cardW - 88.0, 8.0, 44.0, 36.0);
+    speedToggleBtn.frame = CGRectMake(cardW - 92.0, 7.0, 46.0, 36.0);
     [speedToggleBtn setTitle:@"km/h" forState:UIControlStateNormal];
     [speedToggleBtn setTitleColor:[UIColor systemGreenColor] forState:UIControlStateNormal];
-    speedToggleBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.0];
+    speedToggleBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
     [speedToggleBtn addTarget:self action:@selector(toggleSpeedBubbleFromPicker) forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:speedToggleBtn];
 
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    closeBtn.frame = CGRectMake(cardW - 44.0, 8.0, 36.0, 36.0);
+    closeBtn.frame = CGRectMake(cardW - 44.0, 7.0, 36.0, 36.0);
     [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
     [closeBtn setTitleColor:[UIColor lightGrayColor] forState:UIControlStateNormal];
     closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16.0];
     [closeBtn addTarget:self action:@selector(closeSplitMode) forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:closeBtn];
 
-    UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0.0, 48.0, cardW, cardH - 48.0) style:UITableViewStylePlain];
+    UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0.0, 46.0, cardW, cardH - 46.0) style:UITableViewStylePlain];
     table.backgroundColor = [UIColor clearColor];
     table.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     table.dataSource = self;
@@ -382,7 +413,7 @@
     }
 }
 
-#pragma mark - App Discovery (SpringBoard)
+#pragma mark - App Discovery (SpringBoard + CarPlay Quick Presets)
 
 - (void)reloadAvailableApps {
     NSMutableArray<LSAppEntry *> *entries = [NSMutableArray array];
@@ -402,13 +433,7 @@
                 if ([app respondsToSelector:@selector(displayName)]) {
                     name = msgSendObj(app, @selector(displayName));
                 }
-                if (LSIsExcludedBundleID(bundleID)) {
-                    continue;
-                }
-                if ([self isBundleIDOnExternalDisplay:bundleID]) {
-                    continue;
-                }
-                if (!name || name.length == 0) {
+                if (LSIsExcludedBundleID(bundleID) || !name || name.length == 0) {
                     continue;
                 }
                 if ([app respondsToSelector:@selector(isSystemApplication)]) {
@@ -429,22 +454,40 @@
             }
         }
     }
-    [entries sortUsingComparator:^NSComparisonResult(LSAppEntry *a, LSAppEntry *b) {
-        return [a.displayName localizedCaseInsensitiveCompare:b.displayName];
-    }];
+
+    // Inside CarPlayApp, SBApplicationController is unavailable; expose fast presets directly.
+    if (entries.count == 0) {
+        NSArray<NSArray<NSString *> *> *presets = @[
+            @[ @"AI Maps", @"vn.aimap.ios" ],
+            @[ @"GOFA", @"com.lumi.GOFA" ],
+            @[ @"Google Maps", @"com.google.Maps" ],
+            @[ @"Bản đồ (Apple)", @"com.apple.Maps" ],
+            @[ @"YouTube", @"com.google.ios.youtube" ],
+            @[ @"Spotify", @"com.spotify.client" ],
+            @[ @"Zing MP3", @"vn.com.vng.zingmp3" ],
+            @[ @"SoundCloud", @"com.soundcloud.TouchApp" ],
+            @[ @"Nhạc", @"com.apple.Music" ],
+            @[ @"Waze", @"com.waze.iphone" ]
+        ];
+        for (NSArray<NSString *> *pair in presets) {
+            LSAppEntry *e = [[LSAppEntry alloc] init];
+            e.displayName = pair[0];
+            e.bundleID = pair[1];
+            [entries addObject:e];
+        }
+    } else {
+        [entries sortUsingComparator:^NSComparisonResult(LSAppEntry *a, LSAppEntry *b) {
+            return [a.displayName localizedCaseInsensitiveCompare:b.displayName];
+        }];
+    }
     self.availableApps = entries;
 }
 
-#pragma mark - Secondary App Scene Hosting (Main Display Only)
+#pragma mark - Secondary App Scene Hosting
 
 - (void)openSecondaryAppWithBundleID:(NSString *)bundleID {
     if (!bundleID || LSIsExcludedBundleID(bundleID)) {
         [self dismissPickerOnly];
-        return;
-    }
-    if ([self isBundleIDOnExternalDisplay:bundleID]) {
-        [self dismissPickerOnly];
-        [self showToastMessage:@"App đang chạy trên CarBridge"];
         return;
     }
 
@@ -467,7 +510,7 @@
     divider.userInteractionEnabled = YES;
 
     UIView *grip = [[UIView alloc] initWithFrame:CGRectZero];
-    grip.backgroundColor = [UIColor colorWithWhite:0.75 alpha:0.85];
+    grip.backgroundColor = [UIColor colorWithWhite:0.78 alpha:0.90];
     grip.layer.cornerRadius = 2.0;
     grip.tag = 1001;
     grip.userInteractionEnabled = NO;
@@ -501,7 +544,7 @@
         fallback.numberOfLines = 0;
         fallback.textAlignment = NSTextAlignmentCenter;
         fallback.font = [UIFont systemFontOfSize:13.0];
-        fallback.text = [NSString stringWithFormat:@"Không thể gắn scene trực tiếp cho\n%@\n(Mở ứng dụng một lần rồi thử lại)", bundleID];
+        fallback.text = [NSString stringWithFormat:@"Đang mở qua CarBridge / SpringBoard:\n%@\n(Dùng Portal hoặc chia đôi trên điện thoại nếu app chặn scene phụ)", bundleID];
         [container addSubview:fallback];
     }
 
@@ -512,6 +555,15 @@
     Class appControllerCls = NSClassFromString(@"SBApplicationController");
     Class sceneManagerCls = NSClassFromString(@"SBSceneManagerCoordinator");
     if (!appControllerCls || !sceneManagerCls) {
+        // Inside CarPlayApp: trigger launch via LSApplicationWorkspace safely.
+        Class wsCls = NSClassFromString(@"LSApplicationWorkspace");
+        if (wsCls && [wsCls respondsToSelector:@selector(defaultWorkspace)]) {
+            id ws = ((id (*)(id, SEL))objc_msgSend)(wsCls, @selector(defaultWorkspace));
+            SEL openSel = NSSelectorFromString(@"openApplicationWithBundleID:");
+            if (ws && [ws respondsToSelector:openSel]) {
+                ((BOOL (*)(id, SEL, id))objc_msgSend)(ws, openSel, bundleID);
+            }
+        }
         return NO;
     }
 
@@ -571,7 +623,7 @@
         SEL initSel = NSSelectorFromString(@"initWithIdentifier:andApplicationSceneEntity:");
         if ([appVCCls instancesRespondToSelector:initSel] && entityCls) {
             id entity = ((id (*)(id, SEL, id))objc_msgSend)([entityCls alloc], NSSelectorFromString(@"initWithApplication:"), sbApp);
-            UIViewController *appVC = ((id (*)(id, SEL, id, id))objc_msgSend)([appVCCls alloc], initSel, @"com.litesplit.cb.secondary", entity);
+            UIViewController *appVC = ((id (*)(id, SEL, id, id))objc_msgSend)([appVCCls alloc], initSel, @"com.lee2403.superfadilpro.secondary", entity);
             if (appVC) {
                 if ([appVC respondsToSelector:NSSelectorFromString(@"setRequestedMode:")]) {
                     ((void (*)(id, SEL, NSInteger))objc_msgSend)(appVC, NSSelectorFromString(@"setRequestedMode:"), 2);
@@ -626,17 +678,7 @@
 
 - (void)handleOrientationChange {
     dispatch_async(dispatch_get_main_queue(), ^{
-        CGRect bounds = [UIScreen mainScreen].bounds;
-        if (self.pillWindow) {
-            self.pillWindow.frame = bounds;
-            if (self.edgeDockView) {
-                CGFloat clampedY = MIN(MAX(96.0, self.edgeDockView.center.y), bounds.size.height - 96.0);
-                self.edgeDockView.center = CGPointMake(bounds.size.width - 14.0, clampedY);
-            }
-        }
-        if (self.splitWindow) {
-            self.splitWindow.frame = bounds;
-        }
+        [self refreshDisplayBinding];
         if (self.isSplitActive) {
             [self layoutSplitViews];
         }
@@ -645,10 +687,10 @@
 }
 
 - (void)layoutSplitViews {
-    if (!self.secondaryContainer || !self.dividerView) {
+    if (!self.secondaryContainer || !self.dividerView || !self.splitWindow) {
         return;
     }
-    CGRect bounds = [UIScreen mainScreen].bounds;
+    CGRect bounds = self.splitWindow.bounds;
     BOOL isLandscape = bounds.size.width > bounds.size.height;
     CGFloat ratio = MAX(kLSMinSplitRatio, MIN(kLSMaxSplitRatio, self.splitRatio));
     CGFloat t = kLSDividerThickness;
@@ -676,7 +718,10 @@
 }
 
 - (void)handleDividerPan:(UIPanGestureRecognizer *)pan {
-    CGRect bounds = [UIScreen mainScreen].bounds;
+    if (!self.splitWindow) {
+        return;
+    }
+    CGRect bounds = self.splitWindow.bounds;
     BOOL isLandscape = bounds.size.width > bounds.size.height;
     CGPoint loc = [pan locationInView:self.splitWindow];
 

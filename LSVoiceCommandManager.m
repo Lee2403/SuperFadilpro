@@ -68,7 +68,6 @@
     }];
 }
 
-
 - (void)beginRecordingSession {
     [self stopListening];
     self.handledCurrentUtterance = NO;
@@ -85,7 +84,6 @@
 
     AVAudioSession *session = [AVAudioSession sharedInstance];
     NSError *err = nil;
-    // MixWithOthers keeps CarPlay music / navigation voice uninterrupted.
     [session setCategory:AVAudioSessionCategoryPlayAndRecord
              withOptions:AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetooth
                    error:&err];
@@ -135,10 +133,9 @@
         return;
     }
 
-    AudioServicesPlaySystemSound(1113); // Short start-listening chirp.
+    AudioServicesPlaySystemSound(1113);
     [self emitStatus:@"Đang nghe lệnh..." listening:YES];
 
-    // Hard 5.5s timeout so iPhone 6s never keeps the mic open unnecessarily.
     self.timeoutTimer = [NSTimer scheduledTimerWithTimeInterval:5.5
                                                          target:self
                                                        selector:@selector(handleTimeout)
@@ -191,7 +188,6 @@
     LSSplitController *split = [LSSplitController sharedInstance];
     LSSpeedBubbleController *speed = [LSSpeedBubbleController sharedInstance];
 
-    // 1. Close split screen
     if ([text containsString:@"đóng chia đôi"] || [text containsString:@"tắt chia đôi"] ||
         [text containsString:@"thoát chia đôi"] || [text containsString:@"toàn màn hình"]) {
         [split closeSplitMode];
@@ -199,7 +195,6 @@
         return YES;
     }
 
-    // 2. Speed limit adjustment (e.g. "giới hạn 80", "tốc độ 60", "cảnh báo 50")
     if ([text containsString:@"giới hạn"] || [text containsString:@"tốc độ"] || [text containsString:@"cảnh báo"]) {
         NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"(\\d{2,3})" options:0 error:nil];
         NSTextCheckingResult *match = [regex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
@@ -213,7 +208,6 @@
         }
     }
 
-    // 3. Mute / Unmute speed alert
     if ([text containsString:@"tắt tiếng"] || [text containsString:@"tắt âm"] || [text containsString:@"tắt cảnh báo"]) {
         [speed setSoundAlertEnabled:NO];
         [self emitStatus:@"Đã tắt âm cảnh báo" listening:NO];
@@ -225,7 +219,6 @@
         return YES;
     }
 
-    // 4. Show / Hide speed bubble
     if ([text containsString:@"ẩn tốc độ"] || [text containsString:@"tắt bong bóng"]) {
         [speed setVisible:NO];
         [self emitStatus:@"Đã ẩn bong bóng tốc độ" listening:NO];
@@ -237,7 +230,6 @@
         return YES;
     }
 
-    // 5. Split ratio quick switches
     if ([text containsString:@"50 50"] || [text containsString:@"năm mươi"]) {
         split.splitRatio = 0.50;
         [self emitStatus:@"Tỉ lệ 50 / 50" listening:NO];
@@ -249,14 +241,16 @@
         return YES;
     }
 
-    // 6. Open a specific app in split view ("mở youtube", "chia đôi bản đồ", ...)
     if ([text containsString:@"mở "] || [text containsString:@"chia đôi "]) {
         NSDictionary<NSString *, NSString *> *shortcuts = @{
+            @"ai map": @"vn.aimap.ios",
+            @"gofa": @"com.lumi.GOFA",
             @"bản đồ": @"com.apple.Maps",
             @"google maps": @"com.google.Maps",
             @"youtube": @"com.google.ios.youtube",
             @"spotify": @"com.spotify.client",
             @"zing": @"vn.com.vng.zingmp3",
+            @"soundcloud": @"com.soundcloud.TouchApp",
             @"waze": @"com.waze.iphone",
             @"vietmap": @"vn.vietmap.s2",
             @"navitel": @"com.navitel.ios",
@@ -280,7 +274,6 @@
         }
     }
 
-    // 7. Generic open split picker
     if (isFinal && ([text containsString:@"chia đôi"] || [text containsString:@"bật chia"])) {
         [split showAppPicker];
         [self emitStatus:@"Mở chọn app" listening:NO];

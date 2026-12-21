@@ -6,16 +6,9 @@
 @interface SpringBoard : UIApplication
 @end
 
-@interface FBScene : NSObject
-@property (nonatomic, readonly, copy) NSString *identifier;
-@property (nonatomic, readonly) id settings;
-@property (nonatomic, readonly) id clientProcess;
-@end
-
 @interface FBSceneManager : NSObject
 @end
 
-// Extract bundle identifier safely from an FBScene without assuming private struct layout.
 static NSString *LSBundleIDFromScene(id scene) {
     if (!scene) {
         return nil;
@@ -41,34 +34,31 @@ static id LSDisplayIdentityFromSettings(id settings) {
     return nil;
 }
 
+%group SpringBoardHooks
+
 %hook SpringBoard
 
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
-    [[LSSplitController sharedInstance] setupOnMainDisplay];
+    [[LSSplitController sharedInstance] setupOnTargetDisplay];
 }
 
 %end
 
-// Pure read-only observer for FBScene updates so LiteSplitCB NEVER modifies CarPlay / CarBridge scenes.
+// Passive read-only observer so we never fight CarBridge scenes.
 %hook FBSceneManager
 
 - (void)scene:(id)scene didUpdateSettingsWithDiff:(id)diff oldSettings:(id)oldSettings transitionContext:(id)context {
     %orig;
-
     if (!scene) {
         return;
     }
-    id settings = nil;
     SEL settingsSel = NSSelectorFromString(@"settings");
-    if ([scene respondsToSelector:settingsSel]) {
-        settings = ((id (*)(id, SEL))objc_msgSend)(scene, settingsSel);
-    }
+    id settings = [scene respondsToSelector:settingsSel] ? ((id (*)(id, SEL))objc_msgSend)(scene, settingsSel) : nil;
     id displayIdentity = LSDisplayIdentityFromSettings(settings);
     if (!displayIdentity) {
         return;
     }
-
     BOOL isMainDisplay = LSIsMainBuiltInDisplayIdentity(displayIdentity);
     NSString *bundleID = LSBundleIDFromScene(scene);
     if (bundleID && !LSIsExcludedBundleID(bundleID)) {
@@ -78,11 +68,25 @@ static id LSDisplayIdentityFromSettings(id settings) {
 
 %end
 
+%end
+
 %ctor {
-    // Only run inside SpringBoard; never touch CarPlay / DashBoard / individual apps.
     NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
-    if (![bundleID isEqualToString:@"com.apple.springboard"]) {
-        return;
+    if ([bundleID isEqualToString:@"com.apple.springboard"]) {
+        %init(SpringBoardHooks);
+    } else if ([bundleID isEqualToString:@"com.apple.CarPlayApp"]) {
+        // Attach directly inside CarPlayApp when the CarPlay screen activates.
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
+                                                          object:nil
+                                                           queue:[NSOperationQueue mainQueue]
+                                                      usingBlock:^(NSNotification *note) {
+            [[LSSplitController sharedInstance] setupOnTargetDisplay];
+        }];
+        [[NSNotificationCenter defaultCenter] addObserverForName:UISceneDidActivateNotification
+                                                          object:nil
+                                                           queue:[NSOperationQueue mainQueue]
+                                                      usingBlock:^(NSNotification *note) {
+            [[LSSplitController sharedInstance] refreshDisplayBinding];
+        }];
     }
-    %init;
 }

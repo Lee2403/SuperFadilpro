@@ -1,8 +1,8 @@
 Package: com.lee2403.superfadilpro
 Name: SuperFadilpro
-Version: 1.1.0
+Version: 1.2.0
 Architecture: iphoneos-arm64
-Description: Chia doi man hinh sieu nhe, bong bong canh bao toc do GPS va ra lenh giong noi cho iPhone 6s iOS 15.8.5, tuong thich CarBridge.
+Description: Chia doi man hinh, bong bong canh bao toc do GPS va ra lenh giong noi truc tiep tren CarPlay (tuong thich CarBridge) cho iPhone 6s iOS 15.8.5.
 Maintainer: Lee2403
 Author: Lee2403
 Section: Tweaks

@@ -2,11 +2,53 @@
 #import <UIKit/UIKit.h>
 #import <objc/message.h>
 
-static NSString * const kLSPrefsDomain = @"com.litesplit.cb";
+static NSString * const kLSPrefsDomain = @"com.lee2403.superfadilpro";
 static const CGFloat kLSDividerThickness = 18.0;
 static const CGFloat kLSMinSplitRatio = 0.28;
 static const CGFloat kLSMaxSplitRatio = 0.72;
 static const CGFloat kLSDefaultSplitRatio = 0.50;
+
+static inline BOOL LSIsCarPlayProcess(void) {
+    NSString *bid = [[NSBundle mainBundle] bundleIdentifier];
+    return [bid isEqualToString:@"com.apple.CarPlayApp"];
+}
+
+/// Returns the CarPlay external UIWindowScene if connected, else mainScreen UIWindowScene.
+static inline UIWindowScene * _Nullable LSPreferredCarPlayOrMainScene(void) {
+    UIWindowScene *mainScene = nil;
+    UIWindowScene *carScene = nil;
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) {
+            continue;
+        }
+        UIWindowScene *ws = (UIWindowScene *)scene;
+        if (ws.screen != [UIScreen mainScreen]) {
+            carScene = ws;
+        } else {
+            mainScene = ws;
+        }
+    }
+    return carScene ?: mainScene;
+}
+
+static inline UIWindowScene * _Nullable LSCarPlayExternalWindowScene(void) {
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            if (ws.screen != [UIScreen mainScreen]) {
+                return ws;
+            }
+        }
+    }
+    return nil;
+}
+
+static inline CGRect LSBoundsForWindowScene(UIWindowScene * _Nullable ws) {
+    if (ws && ws.screen) {
+        return ws.screen.bounds;
+    }
+    return [UIScreen mainScreen].bounds;
+}
 
 static inline BOOL LSIsExcludedBundleID(NSString *bundleID) {
     if (!bundleID || bundleID.length == 0) {

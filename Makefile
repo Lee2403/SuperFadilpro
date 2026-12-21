@@ -1,5 +1,5 @@
 TARGET := iphone:clang:15.6:15.0
-INSTALL_TARGET_PROCESSES = SpringBoard
+INSTALL_TARGET_PROCESSES = SpringBoard CarPlayApp
 ARCHS = arm64
 THEOS_PACKAGE_SCHEME = rootless
 

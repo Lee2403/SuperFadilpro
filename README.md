@@ -1,50 +1,13 @@
-# LiteSplitCB v1.1 — Chia đôi màn hình + Bong bóng tốc độ + Giọng nói (iPhone 6s iOS 15.8.5 + CarBridge)
+# SuperFadilpro v1.2 — Chia đôi màn hình + Bong bóng tốc độ + Giọng nói trên CarPlay (iOS 15.8.5 + CarBridge)
 
-Bộ mã nguồn Theos (rootless, `iphoneos-arm64`) tối ưu siêu nhẹ cho **iPhone 6s (A9, RAM 2GB)** chạy **iOS 15.8.5**, tương thích an toàn với **CarBridge / CarPlay**.
+Bản nâng cấp **`SuperFadilpro v1.2.0`** chạy trực tiếp trên **màn hình CarPlay của xe** (`com.apple.CarPlayApp`) và tự chuyển về màn hình iPhone khi rút cáp CarPlay.
 
-## Tính năng chính
+## Điểm mới ở v1.2
+- **Hiển thị trực tiếp trên CarPlay:** tự gắn bong bóng tốc độ (`km/h`), thanh nút **`⊞` / `🎙`**, thông báo toast và bảng chọn app lên `UIWindowScene` của màn hình xe.
+- **Tăng tương phản biển giới hạn tốc độ:** chữ **đen đậm trên nền trắng viền đỏ dày**, kích thước lớn hơn (`30×30` trên CarPlay) để nhìn rõ dưới nắng.
+- **Bổ sung lệnh giọng nói cho app Việt Nam:** hỗ trợ thêm **`"mở ai map"`**, **`"mở gofa"`**, **`"mở soundcloud"`** bên cạnh `google maps`, `bản đồ`, `youtube`, `spotify`, `zing`, `waze`, `vietmap`, `navitel`, `safari`, `nhạc`.
+- **Tương thích CarBridge:** theo dõi `FBSceneManager` chỉ đọc, không chiếm quyền scene CarPlay.
+- **Tối ưu iPhone 6s (2GB RAM):** không blur nặng, micro push-to-talk tự ngắt sau 5.5s, tự đóng khung phụ khi thiếu RAM.
 
-1. **Chia đôi màn hình siêu nhẹ**
-   - Chỉ inject vào `com.apple.springboard` (`LiteSplitCB.plist`). Không inject vào `DashBoard`, `CarPlay` hay từng app.
-   - Nút `⊞` ở thanh nổi cạnh phải: mở danh sách chọn app chia đôi (tự động ẩn các app đang chạy trên CarBridge).
-   - Hỗ trợ xoay dọc (Trên / Dưới) & ngang (Trái / Phải), kéo thanh chia đổi tỉ lệ (`28%–72%`), chạm đúp để chuyển nhanh `50/50` → `35/65` → `65/35`.
-   - Tự đóng khung phụ khi máy báo thiếu RAM (`UIApplicationDidReceiveMemoryWarningNotification`) để tránh respring trên iPhone 6s 2GB RAM.
-
-2. **Bong bóng cảnh báo tốc độ GPS (`km/h`)**
-   - Hiển thị tốc độ thời gian thực qua `CoreLocation` (`distanceFilter = 2m`, tự bỏ nhiễu `< 2 km/h` khi đứng yên).
-   - **Đổi màu trực quan:** Xanh (an toàn) → Vàng (gần ngưỡng `-5 km/h`) → Đỏ + âm báo ngắn mỗi 4 giây (vượt ngưỡng).
-   - **Kéo thả tự do** vị trí trên màn hình chính.
-   - **Chạm 1 lần** vào bong bóng để xoay nhanh ngưỡng tốc độ: `50 → 60 → 80 → 90 → 100 → 120 km/h` (tự lưu lại).
-   - **Nhấn giữ** vào bong bóng để tắt/bật âm cảnh báo.
-   - Có nút `km/h` trong bảng chọn app để ẩn/hiện bong bóng (ẩn đi sẽ tự dừng GPS tiết kiệm pin).
-
-3. **Ra lệnh giọng nói tiếng Việt (`vi-VN`, Push-to-Talk)**
-   - Chạm nút `🎙` dưới nút `⊞` để nói lệnh (tự ngắt sau 5.5 giây và giải phóng ngay `AVAudioEngine` để tiết kiệm RAM/pin).
-   - Dùng `AVAudioSessionCategoryOptionMixWithOthers` nên **không làm tắt nhạc/chỉ đường trên CarPlay**.
-   - Các lệnh hỗ trợ:
-     - `"mở youtube"`, `"mở bản đồ"`, `"mở google maps"`, `"mở spotify"`, `"mở zing"`, `"mở waze"`, `"mở vietmap"`, `"mở navitel"`, `"mở safari"`, `"mở nhạc"`, `"mở ghi chú"`, `"mở tin nhắn"`
-     - `"chia đôi"` / `"đóng chia đôi"` / `"toàn màn hình"`
-     - `"đổi tỉ lệ"` / `"50 50"`
-     - `"giới hạn 60"` / `"tốc độ 80"` / `"cảnh báo 50"` (hỗ trợ 20–180 km/h)
-     - `"tắt tiếng"` / `"bật tiếng"` / `"tắt cảnh báo"` / `"bật cảnh báo"`
-     - `"ẩn tốc độ"` / `"hiện tốc độ"`
-
-## Cách build file `.deb`
-
-### Cách 1: Tự build trên GitHub Actions (khuyên dùng, không cần máy Mac)
-1. Upload toàn bộ thư mục `LiteSplitCB` lên một repo GitHub mới.
-2. Vào tab **Actions** → chọn **Build LiteSplitCB (iOS 15 Rootless)** → **Run workflow**.
-3. Tải file `.deb` trong mục **Artifacts**.
-
-### Cách 2: Build cục bộ bằng Theos
-```bash
-export THEOS=~/theos
-make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-```
-
-> **Nếu dùng palera1n rootful:** xóa dòng `THEOS_PACKAGE_SCHEME = rootless` trong `Makefile` và đổi `Architecture: iphoneos-arm` trong `control`.
-
-## Lưu ý quyền trên iOS 15.8.5 (SpringBoard)
-- **GPS (Location):** `SpringBoard` mặc định có quyền vị trí nên bong bóng tốc độ hoạt động ngay khi bật Định vị trên máy.
-- **Nhận diện giọng nói & Micro:** do `SpringBoard` là tiến trình hệ thống, nếu iOS chặn quyền `Speech` / `Microphone` ở lần đầu bấm `🎙`, bạn có thể dùng thông báo toast hiển thị trên màn hình để kiểm tra trạng thái cấp quyền (với jailbreak rootless có thể cấp quyền hoặc thử qua TCC helper).
-- **CarBridge:** mọi app đang hiển thị trên màn hình xe (`!isMainDisplay`) sẽ tự động bị bỏ qua khỏi danh sách chia đôi để không xung đột scene với CarBridge.
+## Cập nhật lên GitHub Actions
+Đè các file trong gói zip này lên repo `Lee2403/SuperFadilpro` (tab `<> Code → uploading an existing file → Commit changes`). Workflow `.github/workflows/Build.yml` sẽ tự build bản `com.lee2403.superfadilpro_1.2.0_iphoneos-arm64.deb` trong ~50 giây!

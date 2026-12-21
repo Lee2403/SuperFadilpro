@@ -11,23 +11,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) BOOL soundAlertEnabled;
 @property (nonatomic, assign, readonly) NSInteger currentSpeedKmh;
 
-/// Attach the floating speed bubble window strictly on the main built-in display.
-- (void)setupOnMainDisplay;
+/// Attach or re-attach the floating speed bubble onto the active display (CarPlay if connected, else main screen).
+- (void)setupOnTargetDisplay;
+- (void)rebindToTargetScene:(nullable UIWindowScene *)scene;
 
-/// Show or hide the speed bubble (stops GPS updates when hidden to save battery).
 - (void)setVisible:(BOOL)visible;
 - (void)toggleVisible;
-
-/// Update the speed alert limit in km/h (clamped 20..180).
 - (void)updateSpeedLimit:(NSInteger)limitKmh;
-
-/// Update mute/sound warning toggle.
 - (void)setSoundAlertEnabled:(BOOL)enabled;
-
-/// Re-layout bubble on device rotation.
 - (void)handleOrientationChange;
-
-/// Temporarily reduce GPS accuracy / release animations under low RAM.
 - (void)handleLowMemoryWarning;
 
 @end
