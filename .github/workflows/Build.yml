@@ -1,9 +1,13 @@
-name: Build LiteSplitCB (iOS 15 Rootless)
+name: Build SuperFadilpro (iOS 15 Rootless)
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+concurrency:
+  group: build-superfadilpro
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -12,9 +16,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies (ldid, dpkg, xz)
+      - name: Install prebuilt ldid (1s, no Homebrew)
         run: |
-          brew install ldid dpkg xz
+          curl -fsSL https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64 -o /tmp/ldid
+          sudo install -m755 /tmp/ldid /usr/local/bin/ldid
+          ldid -h | head -n 1 || true
 
       - name: Setup Theos
         run: |
@@ -24,7 +30,7 @@ jobs:
       - name: Download iOS 15.6 SDK
         run: |
           mkdir -p "$HOME/theos/sdks"
-          curl -sSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS15.6.sdk.tar.xz -o /tmp/sdk.tar.xz
+          curl -fsSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS15.6.sdk.tar.xz -o /tmp/sdk.tar.xz
           tar -xf /tmp/sdk.tar.xz -C "$HOME/theos/sdks"
 
       - name: Build rootless .deb
