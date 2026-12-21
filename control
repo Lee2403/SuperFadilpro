@@ -1,0 +1,9 @@
+Package: com.litesplit.cb
+Name: LiteSplitCB
+Version: 1.1.0
+Architecture: iphoneos-arm64
+Description: Chia doi man hinh sieu nhe, bong bong canh bao toc do GPS va ra lenh giong noi cho iPhone 6s iOS 15.8.5, tuong thich CarBridge.
+Maintainer: LocalDev
+Author: LocalDev
+Section: Tweaks
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
