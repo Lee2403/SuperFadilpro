@@ -3,7 +3,6 @@
 #import <objc/message.h>
 
 static NSString * _Nonnull const kLSPrefsDomain = @"com.lee2403.superfadilpro";
-
 static const CGFloat kLSDividerThickness = 18.0;
 static const CGFloat kLSMinSplitRatio = 0.28;
 static const CGFloat kLSMaxSplitRatio = 0.72;
@@ -14,7 +13,6 @@ static inline BOOL LSIsCarPlayProcess(void) {
     return [bid isEqualToString:@"com.apple.CarPlayApp"];
 }
 
-/// Returns the CarPlay external UIWindowScene if connected, else mainScreen UIWindowScene.
 static inline UIWindowScene * _Nullable LSPreferredCarPlayOrMainScene(void) {
     UIWindowScene *mainScene = nil;
     UIWindowScene *carScene = nil;
@@ -50,8 +48,8 @@ static inline CGRect LSBoundsForWindowScene(UIWindowScene * _Nullable ws) {
     }
     return [UIScreen mainScreen].bounds;
 }
+
 static inline BOOL LSIsExcludedBundleID(NSString * _Nullable bundleID) {
-static inline BOOL LSIsExcludedBundleID(NSString *bundleID) {
     if (!bundleID || bundleID.length == 0) {
         return YES;
     }
@@ -81,9 +79,8 @@ static inline BOOL LSIsExcludedBundleID(NSString *bundleID) {
     }
     return NO;
 }
-static inline BOOL LSIsMainBuiltInDisplayIdentity(id _Nullable displayIdentity) {
 
-static inline BOOL LSIsMainBuiltInDisplayIdentity(id displayIdentity) {
+static inline BOOL LSIsMainBuiltInDisplayIdentity(id _Nullable displayIdentity) {
     if (!displayIdentity) {
         return NO;
     }
