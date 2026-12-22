@@ -7,8 +7,8 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = SuperFadilpro
 
-SuperFadilpro_FILES = Tweak.x LSSplitController.m LSSpeedBubbleController.m LSVoiceCommandManager.m
-SuperFadilpro_CFLAGS = -fobjc-arc -Os -Wall -Wno-deprecated-declarations -Wno-unused-variable
+SuperFadilpro_FILES = Tweak.x LSDashboardController.m LSSpeedBubbleController.m LSVoiceCommandManager.m
+SuperFadilpro_CFLAGS = -fobjc-arc -Os -Wall -Wno-deprecated-declarations -Wno-unused-variable -Wno-nullability-completeness
 SuperFadilpro_FRAMEWORKS = UIKit CoreGraphics QuartzCore Foundation CoreLocation Speech AVFoundation AudioToolbox
 SuperFadilpro_PRIVATE_FRAMEWORKS = FrontBoard FrontBoardServices SpringBoard
 

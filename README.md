@@ -1,13 +1,13 @@
-# SuperFadilpro v1.2 — Chia đôi màn hình + Bong bóng tốc độ + Giọng nói trên CarPlay (iOS 15.8.5 + CarBridge)
+# SuperFadilpro v2.0 — DuoDash-lite cho CarPlay (iPhone 6s iOS 15.8.5)
 
-Bản nâng cấp **`SuperFadilpro v1.2.0`** chạy trực tiếp trên **màn hình CarPlay của xe** (`com.apple.CarPlayApp`) và tự chuyển về màn hình iPhone khi rút cáp CarPlay.
+Bản **`v2.0.0`** được thiết kế theo phong cách **DuoDash** (gọn nhẹ cho iPhone 6s RAM 2GB):
 
-## Điểm mới ở v1.2
-- **Hiển thị trực tiếp trên CarPlay:** tự gắn bong bóng tốc độ (`km/h`), thanh nút **`⊞` / `🎙`**, thông báo toast và bảng chọn app lên `UIWindowScene` của màn hình xe.
-- **Tăng tương phản biển giới hạn tốc độ:** chữ **đen đậm trên nền trắng viền đỏ dày**, kích thước lớn hơn (`30×30` trên CarPlay) để nhìn rõ dưới nắng.
-- **Bổ sung lệnh giọng nói cho app Việt Nam:** hỗ trợ thêm **`"mở ai map"`**, **`"mở gofa"`**, **`"mở soundcloud"`** bên cạnh `google maps`, `bản đồ`, `youtube`, `spotify`, `zing`, `waze`, `vietmap`, `navitel`, `safari`, `nhạc`.
-- **Tương thích CarBridge:** theo dõi `FBSceneManager` chỉ đọc, không chiếm quyền scene CarPlay.
-- **Tối ưu iPhone 6s (2GB RAM):** không blur nặng, micro push-to-talk tự ngắt sau 5.5s, tự đóng khung phụ khi thiếu RAM.
+- **Bảng điều khiển 2 khung độc lập (Trái / Phải)** tự động mở sau 2.5 giây khi cắm CarPlay, tự đóng sau 10 giây khi rút cáp (chống rớt kết nối ngắn).
+- **Thanh chip đầu mỗi khung:** **Đổi app**, **Hoán đổi `⇄`**, **Phóng to `⤢`**, **Đóng `✕`**.
+- **Lưới chọn app kiểu CarPlay (App Grid):** icon to rõ, tự làm mờ app đang mở ở khung kia.
+- **Tự giải phóng RAM (`Close Unloaded Pane Apps`)** khi đổi app hoặc khi iOS báo thiếu RAM.
+- **Bong bóng tốc độ GPS kiểu biển báo giao thông** (chữ đen đậm / nền trắng / viền đỏ dày), kéo thả tự do, chạm đổi ngưỡng `50–120 km/h`, nhấn giữ bật/tắt âm bíp.
+- **Giọng nói tiếng Việt:** hỗ trợ `"mở ai map"`, `"mở gofa"`, `"mở google maps"`, `"mở youtube"`, `"mở spotify"`, `"mở zing"`, `"mở soundcloud"`, `"hoán đổi"`, `"phóng to trái"`, `"phóng to phải"`, `"giới hạn 80"`, `"tắt tiếng"`.
 
-## Cập nhật lên GitHub Actions
-Đè các file trong gói zip này lên repo `Lee2403/SuperFadilpro` (tab `<> Code → uploading an existing file → Commit changes`). Workflow `.github/workflows/Build.yml` sẽ tự build bản `com.lee2403.superfadilpro_1.2.0_iphoneos-arm64.deb` trong ~50 giây!
+## Cài file `.deb` không bị lỗi `Bad Deb`
+Không Share thẳng từ ESign sang Sileo (Sileo chặn sandbox ESign). Hãy mở file `.deb` bằng **`Filza File Manager`** → chạm vào file `.deb` → **`Install / Cài đặt`** → **`Respring`**.

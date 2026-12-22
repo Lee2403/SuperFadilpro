@@ -1,5 +1,5 @@
 #import "LSVoiceCommandManager.h"
-#import "LSSplitController.h"
+#import "LSDashboardController.h"
 #import "LSSpeedBubbleController.h"
 #import <Speech/Speech.h>
 #import <AVFoundation/AVFoundation.h>
@@ -177,21 +177,32 @@
     }
 }
 
-#pragma mark - Lightweight Vietnamese Command Parser
-
 - (BOOL)parseAndExecuteCommand:(NSString *)rawText isFinal:(BOOL)isFinal {
     NSString *text = [[rawText lowercaseString] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (text.length == 0) {
         return NO;
     }
 
-    LSSplitController *split = [LSSplitController sharedInstance];
+    LSDashboardController *dash = [LSDashboardController sharedInstance];
     LSSpeedBubbleController *speed = [LSSpeedBubbleController sharedInstance];
 
-    if ([text containsString:@"đóng chia đôi"] || [text containsString:@"tắt chia đôi"] ||
-        [text containsString:@"thoát chia đôi"] || [text containsString:@"toàn màn hình"]) {
-        [split closeSplitMode];
-        [self emitStatus:@"Đã đóng chia đôi" listening:NO];
+    if ([text containsString:@"hoán đổi"] || [text containsString:@"đổi bên"]) {
+        [dash swapPanes];
+        return YES;
+    }
+    if ([text containsString:@"phóng to trái"]) {
+        [dash toggleFullscreenForSlot:LSPaneSlotLeft];
+        [self emitStatus:@"Phóng to khung trái" listening:NO];
+        return YES;
+    }
+    if ([text containsString:@"phóng to phải"]) {
+        [dash toggleFullscreenForSlot:LSPaneSlotRight];
+        [self emitStatus:@"Phóng to khung phải" listening:NO];
+        return YES;
+    }
+    if ([text containsString:@"đóng chia đôi"] || [text containsString:@"tắt chia đôi"] || [text containsString:@"ẩn chia đôi"]) {
+        [dash hideDashboard];
+        [self emitStatus:@"Đã ẩn chia đôi" listening:NO];
         return YES;
     }
 
@@ -231,17 +242,18 @@
     }
 
     if ([text containsString:@"50 50"] || [text containsString:@"năm mươi"]) {
-        split.splitRatio = 0.50;
+        dash.splitRatio = 0.50;
         [self emitStatus:@"Tỉ lệ 50 / 50" listening:NO];
         return YES;
     }
     if ([text containsString:@"đổi tỉ lệ"] || [text containsString:@"chia lại"]) {
-        [split cycleSplitRatio];
+        [dash cycleSplitRatio];
         [self emitStatus:@"Đã đổi tỉ lệ chia" listening:NO];
         return YES;
     }
 
     if ([text containsString:@"mở "] || [text containsString:@"chia đôi "]) {
+        LSPaneSlot slot = [text containsString:@"phải"] ? LSPaneSlotRight : LSPaneSlotLeft;
         NSDictionary<NSString *, NSString *> *shortcuts = @{
             @"ai map": @"vn.aimap.ios",
             @"gofa": @"com.lumi.GOFA",
@@ -261,22 +273,21 @@
         };
         for (NSString *keyword in shortcuts) {
             if ([text containsString:keyword]) {
-                NSString *bundleID = shortcuts[keyword];
-                [split openSecondaryAppWithBundleID:bundleID];
-                [self emitStatus:[NSString stringWithFormat:@"Đang mở %@", keyword] listening:NO];
+                [dash openAppWithBundleID:shortcuts[keyword] inSlot:slot];
+                [self emitStatus:[NSString stringWithFormat:@"Mở %@ (%@)", keyword, slot == LSPaneSlotLeft ? @"trái" : @"phải"] listening:NO];
                 return YES;
             }
         }
         if (isFinal) {
-            [split showAppPicker];
-            [self emitStatus:@"Chọn app chia đôi" listening:NO];
+            [dash showAppGridForSlot:slot];
+            [self emitStatus:@"Chọn ứng dụng" listening:NO];
             return YES;
         }
     }
 
     if (isFinal && ([text containsString:@"chia đôi"] || [text containsString:@"bật chia"])) {
-        [split showAppPicker];
-        [self emitStatus:@"Mở chọn app" listening:NO];
+        [dash showDashboard];
+        [self emitStatus:@"Đã mở chia đôi" listening:NO];
         return YES;
     }
 

@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <objc/message.h>
 #import "LSSettings.h"
-#import "LSSplitController.h"
+#import "LSDashboardController.h"
 
 @interface SpringBoard : UIApplication
 @end
@@ -40,12 +40,11 @@ static id LSDisplayIdentityFromSettings(id settings) {
 
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
-    [[LSSplitController sharedInstance] setupOnTargetDisplay];
+    [[LSDashboardController sharedInstance] setupOnTargetDisplay];
 }
 
 %end
 
-// Passive read-only observer so we never fight CarBridge scenes.
 %hook FBSceneManager
 
 - (void)scene:(id)scene didUpdateSettingsWithDiff:(id)diff oldSettings:(id)oldSettings transitionContext:(id)context {
@@ -62,7 +61,7 @@ static id LSDisplayIdentityFromSettings(id settings) {
     BOOL isMainDisplay = LSIsMainBuiltInDisplayIdentity(displayIdentity);
     NSString *bundleID = LSBundleIDFromScene(scene);
     if (bundleID && !LSIsExcludedBundleID(bundleID)) {
-        [[LSSplitController sharedInstance] markBundleID:bundleID onExternalDisplay:!isMainDisplay];
+        [[LSDashboardController sharedInstance] markBundleID:bundleID onExternalDisplay:!isMainDisplay];
     }
 }
 
@@ -75,18 +74,17 @@ static id LSDisplayIdentityFromSettings(id settings) {
     if ([bundleID isEqualToString:@"com.apple.springboard"]) {
         %init(SpringBoardHooks);
     } else if ([bundleID isEqualToString:@"com.apple.CarPlayApp"]) {
-        // Attach directly inside CarPlayApp when the CarPlay screen activates.
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
                                                       usingBlock:^(NSNotification *note) {
-            [[LSSplitController sharedInstance] setupOnTargetDisplay];
+            [[LSDashboardController sharedInstance] setupOnTargetDisplay];
         }];
         [[NSNotificationCenter defaultCenter] addObserverForName:UISceneDidActivateNotification
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
                                                       usingBlock:^(NSNotification *note) {
-            [[LSSplitController sharedInstance] refreshDisplayBinding];
+            [[LSDashboardController sharedInstance] refreshDisplayBinding];
         }];
     }
 }

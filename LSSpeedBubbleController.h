@@ -11,7 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) BOOL soundAlertEnabled;
 @property (nonatomic, assign, readonly) NSInteger currentSpeedKmh;
 
-/// Attach or re-attach the floating speed bubble onto the active display (CarPlay if connected, else main screen).
 - (void)setupOnTargetDisplay;
 - (void)rebindToTargetScene:(nullable UIWindowScene *)scene;
 

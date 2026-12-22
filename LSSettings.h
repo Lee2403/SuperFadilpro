@@ -3,14 +3,30 @@
 #import <objc/message.h>
 
 static NSString * _Nonnull const kLSPrefsDomain = @"com.lee2403.superfadilpro";
-static const CGFloat kLSDividerThickness = 18.0;
-static const CGFloat kLSMinSplitRatio = 0.28;
-static const CGFloat kLSMaxSplitRatio = 0.72;
+static NSString * _Nonnull const kLSLeftBundleKey = @"SuperFadilpro_LeftBundleID";
+static NSString * _Nonnull const kLSRightBundleKey = @"SuperFadilpro_RightBundleID";
+static NSString * _Nonnull const kLSSplitRatioKey = @"SuperFadilpro_SplitRatio";
+
+static const CGFloat kLSDividerThickness = 14.0;
+static const CGFloat kLSMinSplitRatio = 0.30;
+static const CGFloat kLSMaxSplitRatio = 0.70;
 static const CGFloat kLSDefaultSplitRatio = 0.50;
 
 static inline BOOL LSIsCarPlayProcess(void) {
     NSString *bid = [[NSBundle mainBundle] bundleIdentifier];
     return [bid isEqualToString:@"com.apple.CarPlayApp"];
+}
+
+static inline UIWindowScene * _Nullable LSCarPlayExternalWindowScene(void) {
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            if (ws.screen != [UIScreen mainScreen]) {
+                return ws;
+            }
+        }
+    }
+    return nil;
 }
 
 static inline UIWindowScene * _Nullable LSPreferredCarPlayOrMainScene(void) {
@@ -28,18 +44,6 @@ static inline UIWindowScene * _Nullable LSPreferredCarPlayOrMainScene(void) {
         }
     }
     return carScene ?: mainScene;
-}
-
-static inline UIWindowScene * _Nullable LSCarPlayExternalWindowScene(void) {
-    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-        if ([scene isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *ws = (UIWindowScene *)scene;
-            if (ws.screen != [UIScreen mainScreen]) {
-                return ws;
-            }
-        }
-    }
-    return nil;
 }
 
 static inline CGRect LSBoundsForWindowScene(UIWindowScene * _Nullable ws) {
